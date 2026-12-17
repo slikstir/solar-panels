@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Panel Layout</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e3e6; --bg: #fafafa;
+    --west: #2f6fdb; --south: #d9822b; --east: #2a9d6a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 28px 24px 8px; max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  header p { margin: 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(320px, 520px) 1fr; gap: 32px; max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .plan-wrap { position: static !important; } }
+
+  .plan-wrap { position: sticky; top: 16px; align-self: start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .plan { position: relative; }
+  .plan img { width: 100%; display: block; }
+  .plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .face { fill: transparent; cursor: pointer; transition: fill .15s; }
+  .panel { fill: transparent; stroke: none; cursor: pointer; transition: fill .15s; }
+  .face[data-side=west]:hover, .face.west.on { fill: rgb(47 111 219 / .10); }
+  .face[data-side=south]:hover, .face.south.on { fill: rgb(217 130 43 / .10); }
+  .face[data-side=east]:hover, .face.east.on { fill: rgb(42 157 106 / .10); }
+  .panel.west.on { fill: rgb(47 111 219 / .35); }
+  .panel.south.on { fill: rgb(217 130 43 / .35); }
+  .panel.east.on { fill: rgb(42 157 106 / .35); }
+  .hint { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  .tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .tab .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .tab.on { color: #fff; border-color: transparent; }
+  .tab.on .dot { background: #fff !important; }
+  .tab[data-side=west].on { background: var(--west); }
+  .tab[data-side=south].on { background: var(--south); }
+  .tab[data-side=east].on { background: var(--east); }
+
+  section.side { display: none; }
+  section.side.on { display: block; }
+  section.side h2 { margin: 0 0 2px; font-size: 24px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 28px 0 10px; }
+  .video { width: min(100%, 340px); aspect-ratio: 9 / 16; border: 0; border-radius: 12px; background: #000; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .grid.big { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .grid button { padding: 0; border: 0; background: #ddd; border-radius: 8px; overflow: hidden; cursor: zoom-in; aspect-ratio: 4 / 3; }
+  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+  .grid button:hover img { transform: scale(1.03); }
+
+  .lightbox { position: fixed; inset: 0; background: rgb(0 0 0 / .92); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .lightbox.on { display: flex; }
+  .lightbox img { max-width: 92vw; max-height: 86vh; object-fit: contain; }
+  .lightbox .cap { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; color: #ccc; font-size: 14px; }
+  .lb-btn { position: absolute; background: rgb(255 255 255 / .12); color: #fff; border: 0; font-size: 28px; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; }
+  .lb-btn:hover { background: rgb(255 255 255 / .25); }
+  .lb-prev { left: 16px; top: 50%; transform: translateY(-50%); }
+  .lb-next { right: 16px; top: 50%; transform: translateY(-50%); }
+  .lb-close { top: 16px; right: 16px; font-size: 22px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Solar Panel Layout</h1>
+  <p>35 panels on three sides of the roof. Pick a side on the plan to see its photos and video.</p>
+</header>
+
+<main>
+  <div class="plan-wrap">
+    <div class="plan">
+      <img src="plan.png" alt="Roof plan with panels numbered 1 to 35. North is up.">
+      <svg viewBox="0 0 1603 1541" id="overlay" aria-hidden="true"></svg>
+    </div>
+    <div class="legend" id="tabs"></div>
+    <p class="hint">Click a side of the roof, or a panel, to jump to its photos.</p>
+  </div>
+
+  <div id="sides"></div>
+</main>
+
+<div class="lightbox" id="lb">
+  <img id="lb-img" alt="">
+  <div class="cap" id="lb-cap"></div>
+  <button class="lb-btn lb-prev" id="lb-prev" aria-label="Previous photo">‹</button>
+  <button class="lb-btn lb-next" id="lb-next" aria-label="Next photo">›</button>
+  <button class="lb-btn lb-close" id="lb-close" aria-label="Close">✕</button>
+</div>
+
+<script>
+const SIDES = {
+  west: {
+    name: "West side", panels: "Panels 1–14", color: "var(--west)",
+    video: "k2DrA6zQesA",
+    face: "150,35 515,410 515,955 628,1040 150,1565",
+    views: ["WestView1", "WestView2", "WestView3"],
+    closeups: [4437, 4438, 4439, 4440, 4441, 4442, 4443, 4444, 4445].map(n => "WEST_SIDE_" + n),
+  },
+  south: {
+    name: "South side", panels: "Panels 15–28", color: "var(--south)",
+    video: "tTHyEAWw7Dw",
+    face: "150,1565 628,1040 1112,1040 1600,1565",
+    views: ["SouthView1", "SouthView2", "SouthView3"],
+    closeups: [4461, 4462, 4463, 4464, 4465, 4466, 4467, 4468].map(n => "SOUTH_SIDE_" + n),
+  },
+  east: {
+    name: "East side", panels: "Panels 29–35", color: "var(--east)",
+    video: "LYGnsWY8njU",
+    face: "1112,1040 1600,595 1600,1565",
+    views: ["EastView1", "EastView2", "EastView3"],
+    closeups: [4455, 4456, 4457, 4458, 4459, 4460].map(n => "EAST_SIDE_" + n),
+  },
+};
+
+// Panel boxes in plan pixels: [number, x, y, w, h]
+const PANELS = [
+  [10,160,222,160,105],[9,160,328,160,107],[8,160,435,160,106],[7,160,583,160,106],[6,160,689,160,107],
+  [5,160,796,160,107],[4,160,903,160,107],[3,160,1010,160,105],[2,160,1115,160,107],[1,160,1222,160,106],
+  [11,327,546,105,160],[12,327,706,105,161],[13,327,867,105,161],[14,327,1028,105,160],
+  [15,489,1201,107,160],[16,596,1201,106,160],[17,702,1201,106,160],[18,808,1201,106,160],[19,914,1201,106,160],[20,1020,1201,107,160],
+  [21,541,1367,107,160],[22,648,1367,107,160],[23,755,1367,106,160],[24,861,1367,106,160],[25,967,1367,107,160],[26,1074,1367,106,160],
+  [27,1215,1367,107,160],[28,1322,1367,106,160],
+  [30,1258,955,160,106],[29,1258,1061,160,106],
+  [31,1428,828,160,107],[32,1428,935,160,106],[33,1428,1041,160,107],[34,1428,1148,160,105],[35,1428,1253,160,106],
+];
+const sideOf = n => n <= 14 ? "west" : n <= 28 ? "south" : "east";
+
+const svg = document.getElementById("overlay");
+const NS = "http://www.w3.org/2000/svg";
+for (const [key, s] of Object.entries(SIDES)) {
+  const p = document.createElementNS(NS, "polygon");
+  p.setAttribute("points", s.face);
+  p.setAttribute("class", "face " + key);
+  p.dataset.side = key;
+  svg.appendChild(p);
+}
+for (const [n, x, y, w, h] of PANELS) {
+  const r = document.createElementNS(NS, "rect");
+  Object.entries({ x, y, width: w, height: h }).forEach(([k, v]) => r.setAttribute(k, v));
+  r.setAttribute("class", "panel " + sideOf(n));
+  r.dataset.side = sideOf(n);
+  const t = document.createElementNS(NS, "title");
+  t.textContent = "Panel " + n;
+  r.appendChild(t);
+  svg.appendChild(r);
+}
+svg.addEventListener("click", e => {
+  const side = e.target.closest("[data-side]")?.dataset.side;
+  if (side) show(side, true);
+});
+
+const tabs = document.getElementById("tabs");
+const sides = document.getElementById("sides");
+const full = f => "img/full/" + f + ".jpg";
+const thumb = f => "img/thumb/" + f + ".jpg";
+let gallery = [];
+
+for (const [key, s] of Object.entries(SIDES)) {
+  tabs.insertAdjacentHTML("beforeend",
+    `<button class="tab" data-side="${key}"><span class="dot" style="background:${s.color}"></span>${s.name.replace(" side", "")} · ${s.panels.replace("Panels ", "")}</button>`);
+
+  const photos = [...s.views.map(f => ({ f, cap: `${s.name}: overview` })),
+                  ...s.closeups.map((f, i) => ({ f, cap: `${s.name}: close-up ${i + 1} of ${s.closeups.length}` }))];
+  const btn = (p, i) => `<button data-side="${key}" data-i="${i}"><img loading="lazy" src="${thumb(p.f)}" alt="${p.cap}"></button>`;
+
+  sides.insertAdjacentHTML("beforeend", `
+    <section class="side" id="${key}">
+      <h2>${s.name}</h2>
+      <p class="sub">${s.panels}</p>
+      <h3>Video</h3>
+      <iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/${s.video}"
+        title="${s.name} video" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      <h3>Overview, with panel numbers</h3>
+      <div class="grid big">${photos.slice(0, s.views.length).map(btn).join("")}</div>
+      <h3>Close-ups</h3>
+      <div class="grid">${photos.slice(s.views.length).map((p, i) => btn(p, i + s.views.length)).join("")}</div>
+    </section>`);
+  s.photos = photos;
+}
+
+tabs.addEventListener("click", e => {
+  const b = e.target.closest(".tab");
+  if (b) show(b.dataset.side, true);
+});
+
+function show(key, scroll) {
+  document.querySelectorAll(".tab, section.side, .face, .panel").forEach(el =>
+    el.classList.toggle("on", el.dataset.side === key || el.id === key));
+  history.replaceState(null, "", "#" + key);
+  if (scroll && window.innerWidth <= 900) document.getElementById(key).scrollIntoView({ behavior: "smooth" });
+}
+show(SIDES[location.hash.slice(1)] ? location.hash.slice(1) : "west", false);
+
+// Lightbox
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lb-img"), lbCap = document.getElementById("lb-cap");
+let cur = 0;
+function open(side, i) { gallery = SIDES[side].photos; cur = i; render(); lb.classList.add("on"); }
+function render() {
+  const p = gallery[cur];
+  lbImg.src = full(p.f); lbImg.alt = p.cap;
+  lbCap.textContent = `${p.cap}  ·  ${cur + 1} / ${gallery.length}`;
+}
+const step = d => { cur = (cur + d + gallery.length) % gallery.length; render(); };
+sides.addEventListener("click", e => {
+  const b = e.target.closest(".grid button");
+  if (b) open(b.dataset.side, +b.dataset.i);
+});
+document.getElementById("lb-prev").onclick = () => step(-1);
+document.getElementById("lb-next").onclick = () => step(1);
+document.getElementById("lb-close").onclick = () => lb.classList.remove("on");
+lb.addEventListener("click", e => { if (e.target === lb) lb.classList.remove("on"); });
+addEventListener("keydown", e => {
+  if (!lb.classList.contains("on")) return;
+  if (e.key === "Escape") lb.classList.remove("on");
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+</script>
+</body>
+</html>
